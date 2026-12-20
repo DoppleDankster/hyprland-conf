@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Take a screenshot with grim (+ slurp to select a region).
+#
+#   screenshot region|window|output [--delay N] [--edit] [--clipboard-only]
+#
+#   region   drag to select (the screen freezes while selecting when there's no delay)
+#   window   the focused window          output   the focused monitor
+#   --delay N          wait N seconds first (region: select first, then wait), with a countdown
+#   --edit             open the result in satty (annotate / crop; Ctrl+S saves, Ctrl+C copies)
+#   --clipboard-only   don't save a file, only copy
+#
+# Saved to ~/Pictures/Screenshots and copied to the clipboard. Without --edit, the notification
+# has "Edit" and "Open folder" buttons. Super+Shift+S opens a picker for all of this
+# (~/.config/quickshell/screenshot); Print and Super+Print take monitor / window shots instantly.
+set -uo pipefail
+
+mode="${1:-region}"; shift || true
+delay=0; edit=false; save=true
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --delay) delay="${2:-0}"; shift 2 ;;
+        --edit) edit=true; shift ;;
+        --clipboard-only) save=false; shift ;;
+        *) echo "unknown option: $1" >&2; exit 2 ;;
+    esac
+done
+
+dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+name="$(date +%Y-%m-%d_%H-%M-%S).png"
+if $save; then mkdir -p "$dir"; file="$dir/$name"; else file="$(mktemp --suffix=.png)"; fi
+
+# Let a picker / menu that started us disappear first
+sleep 0.2
+
+# Countdown in a notification, removed just before the capture so it isn't in the picture
+countdown() {
+    local n="$1" id
+    [ "$n" -gt 0 ] || return 0
+    id=$(notify-send -p -a Screenshot -t 2000 "Screenshot in $n…")
+    for ((i = n - 1; i > 0; i--)); do
+        sleep 1
+        notify-send -r "$id" -p -a Screenshot -t 2000 "Screenshot in $i…" >/dev/null
+    done
+    sleep 1
+    makoctl dismiss -n "$id" 2>/dev/null
+    sleep 0.3   # let the notification fade out
+}
+
+# slurp styled like the theme: dim the screen, accent border
+select_region() {
+    slurp -d -b 00000066 -c 9bcbfbff -s 9bcbfb22 -w 2 -F "JetBrains Mono"
+}
+
+case "$mode" in
+    region)
+        if [ "$delay" -gt 0 ]; then
+            geom=$(select_region) || exit 0
+            countdown "$delay"
+        else
+            # Freeze the screen while selecting (hyprpicker shows a still image), then capture
+            hyprpicker -r -z >/dev/null 2>&1 & freeze=$!
+            sleep 0.15
+            geom=$(select_region); status=$?
+            kill "$freeze" 2>/dev/null
+            [ $status -eq 0 ] || exit 0
+            sleep 0.05
+        fi
+        grim -g "$geom" "$file" ;;
+    window)
+        countdown "$delay"
+        geom=$(hyprctl activewindow -j | jq -r 'if .at then "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])" else empty end')
+        [ -n "$geom" ] || { notify-send -a Screenshot "No focused window"; exit 1; }
+        grim -g "$geom" "$file" ;;
+    output)
+        countdown "$delay"
+        grim -o "$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')" "$file" ;;
+    *)
+        echo "usage: screenshot region|window|output [--delay N] [--edit] [--clipboard-only]" >&2; exit 2 ;;
+esac
+
+[ -s "$file" ] || exit 1
+wl-copy --type image/png < "$file"
+
+if $edit; then
+    satty --filename "$file" --output-filename "$file" --copy-command wl-copy --early-exit
+    $save || rm -f "$file"
+    exit 0
+fi
+
+if $save; then
+    action=$(notify-send -a Screenshot -i "$file" "Screenshot saved" \
+        "Copied to the clipboard · ~/Pictures/Screenshots/$name" -A edit=Edit -A folder="Open folder")
+    case "$action" in
+        edit)   satty --filename "$file" --output-filename "$file" --copy-command wl-copy --early-exit ;;
+        folder) nautilus --new-window "$dir" ;;
+    esac
+else
+    notify-send -a Screenshot -i "$file" "Screenshot copied" "Not saved to a file"
+    sleep 1; rm -f "$file"
+fi

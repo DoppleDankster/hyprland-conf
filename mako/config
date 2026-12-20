@@ -1,0 +1,48 @@
+# Notifications (mako) — colours copied from ~/.config/quickshell/common/Theme.qml (keep them in step).
+# Apply changes with: makoctl reload
+
+# Placement: top-right, just below the bar
+anchor=top-right
+margin=10,10,0,0
+outer-margin=36,0,0,0
+
+# Size and layout
+width=380
+height=200
+padding=12,16
+icons=1
+max-icon-size=32
+icon-location=left
+max-visible=5
+# Keep the last 50 for the notification centre in the bar
+max-history=50
+layer=overlay
+
+# Look: dark grey card, subtle border, rounded corners
+font=JetBrains Mono 11
+background-color=#262626f2
+text-color=#dddddd
+border-size=1
+border-color=#333333
+border-radius=14
+progress-color=over #3a3a3a
+
+# Title in bold, body below
+format=<b>%s</b>\n%b
+
+# Disappear on their own after 15 seconds
+default-timeout=15000
+ignore-timeout=1
+
+[urgency=low]
+text-color=#aaaaaa
+
+# Critical notifications keep an accent border and stay until dismissed
+[urgency=critical]
+border-color=#ff453a
+default-timeout=0
+
+# Do not disturb (toggled from the bar's notification pill): hide popups;
+# they still go to history and show up in the bar's notification list.
+[mode=do-not-disturb]
+invisible=1

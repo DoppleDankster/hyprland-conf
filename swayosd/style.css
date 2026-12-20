@@ -1,0 +1,44 @@
+/* Volume / mic on-screen display (swayosd), matching the Quickshell theme
+   (colours from quickshell/common/Theme.qml — keep them in step by hand). */
+
+window {
+    background: transparent;
+}
+
+window#osd {
+    background: rgba(38, 38, 38, 0.95);   /* Theme.surface */
+    border: 1px solid #333333;             /* Theme.border */
+    border-radius: 14px;                   /* Theme.radius */
+    padding: 10px 16px;
+}
+
+#container {
+    margin: 4px;
+}
+
+image, label {
+    color: #dddddd;                        /* Theme.text */
+    font-family: "JetBrains Mono";
+}
+
+progressbar, segmentedprogress {
+    min-height: 6px;
+    border-radius: 3px;
+    background: transparent;
+}
+
+trough, segment {
+    min-height: 6px;
+    border-radius: 3px;
+    background: #3a3a3a;                   /* Theme.surfaceSelected */
+}
+
+progress, segment.active {
+    min-height: 6px;
+    border-radius: 3px;
+    background: #9bcbfb;                   /* Theme.accent */
+}
+
+progressbar:disabled progress {
+    background: #777777;                   /* muted */
+}

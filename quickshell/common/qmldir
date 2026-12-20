@@ -1,0 +1,5 @@
+module common
+singleton Theme 1.0 Theme.qml
+Pill 1.0 Pill.qml
+Card 1.0 Card.qml
+SmallButton 1.0 SmallButton.qml

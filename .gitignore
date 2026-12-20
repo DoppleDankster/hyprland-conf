@@ -1,0 +1,8 @@
+# Personal state, never committed
+quickshell/bar/.env
+quickshell/bar/pomodoro.json
+__pycache__/
+*.pyc
+*.bak
+*.bak-*
+quickshell/screenshot/settings.json

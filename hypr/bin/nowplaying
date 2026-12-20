@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# "♪  Artist — Title" while Spotify plays, nothing otherwise (used by the lock screen).
+[ "$(playerctl -p spotify status 2>/dev/null)" = "Playing" ] || exit 0
+printf '♪  %s\n' "$(playerctl -p spotify metadata --format '{{ artist }} — {{ title }}' 2>/dev/null)"
