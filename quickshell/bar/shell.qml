@@ -295,7 +295,7 @@ ShellRoot {
 
     // Open a link in Brave (GitHub pill and its list)
     function openInBrowser(url) {
-        Quickshell.execDetached(["brave", url]);
+        Quickshell.execDetached(["brave-browser", url]);
     }
 
     Process {
@@ -329,7 +329,7 @@ ShellRoot {
 
     Process {
         id: protonMailProc
-        command: ["python3", "-I", Quickshell.shellDir + "/proton.py", "mail"]
+        command: ["/usr/bin/python3", "-I", Quickshell.shellDir + "/proton.py", "mail"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { const r = JSON.parse(text); if (r.mail !== undefined) { root.protonMail = r.mail; root.protonMailItems = r.items ?? []; } } catch (e) {}
@@ -347,7 +347,7 @@ ShellRoot {
 
     Process {
         id: protonCalProc
-        command: ["python3", "-I", Quickshell.shellDir + "/proton.py", "calendar"]
+        command: ["/usr/bin/python3", "-I", Quickshell.shellDir + "/proton.py", "calendar"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { const r = JSON.parse(text); if (r.events !== undefined) { root.protonEvents = r.events; root.protonEventItems = r.items ?? []; } } catch (e) {}
@@ -550,7 +550,7 @@ ShellRoot {
 
     Process {
         id: statsProc
-        command: ["python3", "-I", Quickshell.shellDir + "/stats.py"]
+        command: ["/usr/bin/python3", "-I", Quickshell.shellDir + "/stats.py"]
         stdout: StdioCollector {
             onStreamFinished: { try { root.stats = JSON.parse(text); } catch (e) {} }
         }

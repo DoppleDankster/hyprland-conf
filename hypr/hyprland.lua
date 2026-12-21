@@ -164,7 +164,7 @@ hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 5, bezier =
 ---------------------
 
 local terminal = "ghostty"
-local browser  = "brave"
+local browser  = "brave-browser"
 
 
 -------------------
