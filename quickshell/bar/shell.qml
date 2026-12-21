@@ -10,6 +10,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
+import Quickshell.Bluetooth
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris
@@ -404,6 +405,30 @@ ShellRoot {
         repeat: true
         triggeredOnStart: true
         onTriggered: if (!outlookCalProc.running) outlookCalProc.running = true
+    }
+
+    // ---- Bluetooth (BlueZ): click = connect/disconnect the headset, right-click = device list, middle-click = power ----
+    readonly property string btHeadsetAddress: "80:99:E7:F9:D4:85"   // WH-1000XM6
+    readonly property var btAdapter: Bluetooth.defaultAdapter
+    readonly property bool btOn: btAdapter?.enabled ?? false
+    readonly property var btDevices: (btAdapter?.devices?.values ?? []).filter(d => d.paired)
+    readonly property var btConnected: btDevices.filter(d => d.connected)
+    readonly property var btHeadset: btDevices.find(d => d.address === btHeadsetAddress) ?? null
+    property var btPending: null   // device to connect as soon as the adapter has powered on
+
+    function btToggle(dev) {
+        if (!dev) return;
+        if (dev.connected) { dev.disconnect(); return; }
+        if (!btOn) { btPending = dev; btAdapter.enabled = true; btPendingTimer.restart(); return; }
+        dev.connect();
+    }
+
+    function btPower() { if (btAdapter) btAdapter.enabled = !btAdapter.enabled; }
+
+    Timer {
+        id: btPendingTimer
+        interval: 1000
+        onTriggered: { if (root.btPending && root.btOn) root.btPending.connect(); root.btPending = null; }
     }
 
     // ---- Audio (PipeWire) ----
@@ -1330,6 +1355,48 @@ ShellRoot {
                             enabled: root.player?.canGoNext ?? false
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.player.next()
+                        }
+                    }
+                }
+
+                // Bluetooth: icon (+ battery of the first connected device).
+                // Click: connect/disconnect the headset · right-click: pick a paired device · middle-click: power on/off.
+                Pill {
+                    id: btPill
+                    anchors.verticalCenter: parent.verticalCenter
+                    padding: 10
+                    spacing: 6
+
+                    Image {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18
+                        height: 18
+                        sourceSize: Qt.size(36, 36)
+                        source: Quickshell.iconPath("bluetooth")
+                        opacity: root.btOn ? 1 : 0.6
+                        // Same coloured icon whenever powered; greyed out when off
+                        layer.enabled: !root.btOn
+                        layer.effect: MultiEffect { saturation: -1.0 }
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.btConnected.length > 0 && root.btConnected[0].batteryAvailable
+                        text: visible ? Math.round(root.btConnected[0].battery * 100) + "%" : ""
+                        color: Theme.text
+                        font.pixelSize: Theme.fontBar
+                        font.family: Theme.font
+                    }
+
+                    MouseArea {
+                        parent: btPill
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.LeftButton) root.btToggle(root.btHeadset);
+                            else if (mouse.button === Qt.RightButton) btPicker.visible = !btPicker.visible;
+                            else root.btPower();
                         }
                     }
                 }
@@ -2458,6 +2525,168 @@ ShellRoot {
                                     onClicked: {
                                         Pipewire.preferredDefaultAudioSink = modelData;
                                         sinkPicker.visible = false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bluetooth hover info
+            PopupWindow {
+                anchor.item: btPill
+                anchor.edges: Edges.Bottom | Edges.Right
+                anchor.gravity: Edges.Bottom | Edges.Left
+                anchor.margins.bottom: -Theme.popupGap // sit just below the bar
+                visible: btPill.hovered && !btPicker.visible
+                implicitWidth: btInfo.implicitWidth + 32
+                implicitHeight: btInfo.implicitHeight + 28
+                color: "transparent"
+
+                Card {
+                    anchors.fill: parent
+
+                    Column {
+                        id: btInfo
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        Text {
+                            text: !root.btAdapter ? "No Bluetooth adapter"
+                                : !root.btOn ? "Bluetooth off"
+                                : root.btConnected.length === 0 ? "Bluetooth on, nothing connected"
+                                : "Connected"
+                            color: Theme.textStrong
+                            font.pixelSize: Theme.fontBody
+                            font.bold: true
+                            font.family: Theme.font
+                        }
+
+                        Repeater {
+                            model: root.btConnected
+
+                            Text {
+                                required property var modelData
+                                text: modelData.name + (modelData.batteryAvailable ? "  " + Math.round(modelData.battery * 100) + "%" : "")
+                                color: Theme.text
+                                font.pixelSize: Theme.fontBody
+                                font.family: Theme.font
+                            }
+                        }
+
+                        Text {
+                            text: "Click: headset · Right-click: devices · Middle-click: power"
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontSmall
+                            font.family: Theme.font
+                        }
+                    }
+                }
+            }
+
+            // Bluetooth device picker (right-click the Bluetooth pill)
+            PopupWindow {
+                id: btPicker
+                anchor.item: btPill
+                anchor.edges: Edges.Bottom | Edges.Right
+                anchor.gravity: Edges.Bottom | Edges.Left
+                anchor.margins.bottom: -Theme.popupGap // sit just below the bar
+                visible: false
+                implicitWidth: btList.implicitWidth + 32
+                implicitHeight: btList.implicitHeight + 28
+                color: "transparent"
+
+                // Close when clicking anywhere else
+                HyprlandFocusGrab {
+                    windows: [btPicker]
+                    active: btPicker.visible
+                    onCleared: btPicker.visible = false
+                }
+
+                Card {
+                    anchors.fill: parent
+
+                    Column {
+                        id: btList
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Text {
+                            text: "Bluetooth"
+                            color: Theme.textStrong
+                            font.pixelSize: Theme.fontLarge
+                            font.bold: true
+                            font.family: Theme.font
+                            bottomPadding: 4
+                        }
+
+                        Text {
+                            visible: root.btDevices.length === 0
+                            text: "No paired devices"
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontBody
+                            font.family: Theme.font
+                        }
+
+                        Repeater {
+                            model: root.btDevices
+
+                            // One card per paired device; connected ones have an accent border and a check mark
+                            Rectangle {
+                                required property var modelData
+
+                                width: Math.max(btRow.implicitWidth + 60, 340)
+                                height: 44
+                                radius: Theme.radiusSmall
+                                color: btHover.containsMouse ? Theme.surfaceHover : Theme.surfaceSunken
+                                border.width: 1
+                                border.color: modelData.connected ? Theme.accent : Theme.border
+
+                                Row {
+                                    id: btRow
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 12
+                                    spacing: 12
+
+                                    Image {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 22
+                                        height: 22
+                                        sourceSize: Qt.size(44, 44)
+                                        source: Quickshell.iconPath(modelData.connected ? "bluetooth-active" : "bluetooth")
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.name
+                                        color: modelData.connected ? Theme.textStrong : Theme.text
+                                        font.pixelSize: Theme.fontBody
+                                        font.bold: modelData.connected
+                                        font.family: Theme.font
+                                    }
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 14
+                                    visible: modelData.connected
+                                    text: "✓"
+                                    color: Theme.accent
+                                    font.pixelSize: Theme.fontLarge
+                                    font.bold: true
+                                }
+
+                                MouseArea {
+                                    id: btHover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.btToggle(modelData);
+                                        btPicker.visible = false;
                                     }
                                 }
                             }
