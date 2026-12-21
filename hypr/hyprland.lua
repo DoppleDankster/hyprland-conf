@@ -59,7 +59,7 @@ hl.env("__GL_SHADER_DISK_CACHE_PATH", home .. "/.cache/nvidia")
 -- Paths used by scripts (screenshot.sh saves to XDG_PICTURES_DIR)
 hl.env("XDG_PICTURES_DIR", home .. "/Pictures")
 hl.env("XDG_VIDEOS_DIR", home .. "/Videos")
-hl.env("WALLPAPER_DIR", home .. "/Pictures/Wallpapers")
+hl.env("WALLPAPER_DIR", home .. "/Pictures/wallpaper")
 hl.env("SCRIPT_DIR", home .. "/.config/hypr/scripts")
 
 

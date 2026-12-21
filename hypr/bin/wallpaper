@@ -14,7 +14,7 @@ dir="${WALLPAPER_DIR:-$HOME/Pictures/wallpaper}"
 icd=/usr/share/vulkan/icd.d/nvidia_icd.json
 
 file=""
-for pattern in "animated.*" "wallpaper.*"; do
+for pattern in "animated.mp4"; do
     file=$(find "$dir" -maxdepth 1 -type f -name "$pattern" 2>/dev/null | sort | head -n1)
     [ -n "$file" ] && break
 done
