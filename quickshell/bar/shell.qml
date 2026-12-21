@@ -1,8 +1,8 @@
 //@ pragma IconTheme Papirus-Dark
 // Top bar — run with: quickshell -c bar
-// Left: time/date (click: compact/detailed, hover: month) + weather (hover: forecast) + Proton mail/calendar + GitHub issues/PRs
+// Left: time/date (click: compact/detailed, hover: month) + weather (hover: forecast) + Proton and Outlook mail/calendar + GitHub issues/PRs
 // Centre: workspaces that have windows, shown as app icons (focused one underlined, click to switch)
-// Right: pomodoro + Spotify + volume + network + CPU/RAM/GPU/disk + Arch updates + notifications
+// Right: pomodoro + Spotify + volume + network + CPU/RAM/GPU/disk + apt updates + notifications
 // Widgets are grouped in rounded "pills" (common/Pill.qml); popups use common/Card.qml. Colours, fonts and sizes: common/Theme.qml.
 // Hover the clock for this month's calendar, the weather for the forecast, Spotify for track details.
 
@@ -360,6 +360,50 @@ ShellRoot {
         repeat: true
         triggeredOnStart: true
         onTriggered: protonCalProc.running = true
+    }
+
+    // ---- Outlook (outlook.py, on-prem Exchange): unread mail every minute, events this week every 5 minutes ----
+    property int outlookMail: -1    // -1 = unknown (not loaded yet / failing)
+    property int outlookEvents: -1
+    property var outlookMailItems: []   // [{from, subject, when}]
+    property var outlookEventItems: []  // [{title, when}]
+
+    function openOutlook(page) { Quickshell.execDetached(["/usr/bin/python3", "-I", Quickshell.shellDir + "/outlook.py", "open", page]); }
+
+    Process {
+        id: outlookMailProc
+        command: ["/usr/bin/python3", "-I", Quickshell.shellDir + "/outlook.py", "mail"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { const r = JSON.parse(text); if (r.mail !== undefined) { root.outlookMail = r.mail; root.outlookMailItems = r.items ?? []; } } catch (e) {}
+            }
+        }
+    }
+
+    Timer {
+        interval: 60 * 1000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!outlookMailProc.running) outlookMailProc.running = true
+    }
+
+    Process {
+        id: outlookCalProc
+        command: ["/usr/bin/python3", "-I", Quickshell.shellDir + "/outlook.py", "calendar"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { const r = JSON.parse(text); if (r.events !== undefined) { root.outlookEvents = r.events; root.outlookEventItems = r.items ?? []; } } catch (e) {}
+            }
+        }
+    }
+
+    Timer {
+        interval: 5 * 60 * 1000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!outlookCalProc.running) outlookCalProc.running = true
     }
 
     // ---- Audio (PipeWire) ----
@@ -852,6 +896,183 @@ ShellRoot {
 
                                     Repeater {
                                         model: root.protonEventItems
+
+                                        Text {
+                                            required property var modelData
+                                            width: 560
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                            text: modelData.when + "  " + modelData.title
+                                            color: Theme.text
+                                            font.pixelSize: Theme.fontBody
+                                            font.family: Theme.font
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Outlook: Outlook logo, then unread mail and this week's remaining events.
+                // Hover either part for details; click opens it in Outlook on the web.
+                Pill {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 12
+
+                    Image {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 16
+                        height: 16
+                        sourceSize: Qt.size(32, 32)
+                        source: Quickshell.iconPath("ms-outlook")
+                    }
+
+                    Item {
+                        id: outlookMailBox
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitWidth: outlookMailBoxRow.implicitWidth
+                        implicitHeight: outlookMailBoxRow.implicitHeight
+
+                        Row {
+                            id: outlookMailBoxRow
+                            spacing: 8
+
+                            Image {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 16
+                                height: 16
+                                sourceSize: Qt.size(32, 32)
+                                source: Quickshell.iconPath("mail-unread")
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: root.outlookMail < 0 ? "…" : root.outlookMail
+                                color: Theme.text
+                                font.pixelSize: Theme.fontBar
+                                font.family: Theme.font
+                            }
+                        }
+
+                        MouseArea {
+                            id: outlookMailHover
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openOutlook("mail")
+                        }
+
+                        PopupWindow {
+                            anchor.item: outlookMailBox
+                            anchor.edges: Edges.Bottom | Edges.Left
+                            anchor.gravity: Edges.Bottom | Edges.Right
+                            anchor.margins.bottom: -Theme.popupGap // sit just below the bar
+                            visible: outlookMailHover.containsMouse
+                            implicitWidth: outlookMailBoxTip.implicitWidth + 24
+                            implicitHeight: outlookMailBoxTip.implicitHeight + 20
+                            color: "transparent"
+
+                            Card {
+                                anchors.fill: parent
+
+                                Column {
+                                    id: outlookMailBoxTip
+                                    anchors.centerIn: parent
+                                    spacing: 4
+
+                                    Text {
+                                        visible: root.outlookMailItems.length === 0
+                                        text: root.outlookMail < 0 ? "Mail unavailable (see outlook.conf and the keyring)" : "No unread mail"
+                                        color: Theme.textMuted
+                                        font.pixelSize: Theme.fontBody
+                                        font.family: Theme.font
+                                    }
+
+                                    Repeater {
+                                        model: root.outlookMailItems
+
+                                        Text {
+                                            required property var modelData
+                                            width: 640
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                            text: modelData.when + "  " + modelData.from + " — " + modelData.subject
+                                            color: Theme.text
+                                            font.pixelSize: Theme.fontBody
+                                            font.family: Theme.font
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        id: outlookCalBox
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitWidth: outlookCalBoxRow.implicitWidth
+                        implicitHeight: outlookCalBoxRow.implicitHeight
+
+                        Row {
+                            id: outlookCalBoxRow
+                            spacing: 8
+
+                            Image {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 16
+                                height: 16
+                                sourceSize: Qt.size(32, 32)
+                                source: Quickshell.iconPath("office-calendar")
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: root.outlookEvents < 0 ? "…" : root.outlookEvents
+                                color: Theme.text
+                                font.pixelSize: Theme.fontBar
+                                font.family: Theme.font
+                            }
+                        }
+
+                        MouseArea {
+                            id: outlookCalHover
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openOutlook("calendar")
+                        }
+
+                        PopupWindow {
+                            anchor.item: outlookCalBox
+                            anchor.edges: Edges.Bottom | Edges.Left
+                            anchor.gravity: Edges.Bottom | Edges.Right
+                            anchor.margins.bottom: -Theme.popupGap // sit just below the bar
+                            visible: outlookCalHover.containsMouse
+                            implicitWidth: outlookCalBoxTip.implicitWidth + 24
+                            implicitHeight: outlookCalBoxTip.implicitHeight + 20
+                            color: "transparent"
+
+                            Card {
+                                anchors.fill: parent
+
+                                Column {
+                                    id: outlookCalBoxTip
+                                    anchors.centerIn: parent
+                                    spacing: 4
+
+                                    Text {
+                                        visible: root.outlookEventItems.length === 0
+                                        text: root.outlookEvents < 0 ? "Calendar unavailable" : "No more events this week"
+                                        color: Theme.textMuted
+                                        font.pixelSize: Theme.fontBody
+                                        font.family: Theme.font
+                                    }
+
+                                    Repeater {
+                                        model: root.outlookEventItems
 
                                         Text {
                                             required property var modelData

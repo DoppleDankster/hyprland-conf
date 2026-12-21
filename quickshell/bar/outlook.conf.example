@@ -1,0 +1,6 @@
+# Copy to outlook.conf (git-ignored). Credentials live in the keyring, not here.
+EWS_URL=https://mail.example.com/EWS/Exchange.asmx
+WEB_URL=https://mail.example.com/owa/
+# KEYRING_SERVICE=outlook-ews     # secret-tool store --label="Outlook EWS" service outlook-ews username 'DOMAIN\user'
+# CA_FILE=~/certs/corp-root.pem   # extra CA bundle, if the server's certificate isn't in the system store
+# CLIENT=evolution                 # what a click on the pill opens: evolution, or web (default: Outlook on the web in Brave)
