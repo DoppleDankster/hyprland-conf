@@ -38,7 +38,8 @@ need playerctld          playerctl
 need cliphist            cliphist                "clipboard history"
 need wl-copy             wl-clipboard
 need wl-paste            wl-clipboard
-need mpvpaper            "mpvpaper (AUR)"        "video wallpaper"
+need wallr                wallr                   "animated wallpaper (cargo install wallr, or a release binary)"
+need wallr-daemon        wallr
 need grim                grim                    "screenshots"
 need slurp               slurp                   "screenshot region"
 need hyprpicker          hyprpicker              "freeze screen while selecting"
@@ -51,7 +52,7 @@ if [ -x /usr/lib/hyprpolkitagent/hyprpolkitagent ] || systemctl --user cat hyprp
 else
     fail "hyprpolkitagent  (password prompts)" "install hyprpolkitagent"
 fi
-if systemctl --user is-active --quiet xdg-desktop-portal-hyprland 2>/dev/null || pacman -Q xdg-desktop-portal-hyprland >/dev/null 2>&1; then
+if systemctl --user is-active --quiet xdg-desktop-portal-hyprland 2>/dev/null || dpkg -s xdg-desktop-portal-hyprland >/dev/null 2>&1; then
     pass "xdg-desktop-portal-hyprland"
 else
     fail "xdg-desktop-portal-hyprland" "install xdg-desktop-portal-hyprland"
@@ -59,10 +60,10 @@ fi
 
 section "Apps bound to keys"
 need ghostty             ghostty                 "MOD+Enter"
-need brave               "brave-bin (AUR)"       "MOD+Shift+Enter"
+need brave-browser       "brave-browser (Brave apt repo)" "MOD+Shift+Enter"
 need nautilus            nautilus                "MOD+E"
 if command -v proton-mail >/dev/null || [ -x /usr/bin/proton-mail ]; then pass "proton-mail  (mail pill click)"
-else warn "proton-mail  (mail pill click)" "optional: paru -S proton-mail-bin"; fi
+else warn "proton-mail  (mail pill click)" "optional: Proton Mail .deb from proton.me"; fi
 
 section "Bar data"
 need curl                curl                    "weather"
@@ -72,18 +73,17 @@ need secret-tool         libsecret               "keyring access"
 need nmcli               networkmanager          "network pill"
 need ip                  iproute2
 need gh                  github-cli              "GitHub pill"
-need checkupdates        pacman-contrib          "updates pill"
-need paru                "paru (AUR)"            "AUR updates + update click"
+need apt                  apt                     "updates pill (apt list --upgradable)"
 need protonmail-bridge   protonmail-bridge       "mail counter"
 for mod in psutil icalendar recurring_ical_events; do
-    pkg="python-${mod//_/-}"
-    if python3 -c "import $mod" 2>/dev/null; then pass "python: $mod"
+    pkg="python3-${mod//_/-}"
+    if /usr/bin/python3 -c "import $mod" 2>/dev/null; then pass "python: $mod"
     else fail "python: $mod" "install $pkg"; fi
 done
 
 section "Look"
 if fc-list : family | grep -i "JetBrains Mono" >/dev/null; then pass "font: JetBrains Mono"
-else fail "font: JetBrains Mono" "install ttf-jetbrains-mono"; fi
+else fail "font: JetBrains Mono" "install fonts-jetbrains-mono"; fi
 if [ -d /usr/share/icons/Papirus-Dark ]; then pass "icons: Papirus-Dark"
 else fail "icons: Papirus-Dark" "install papirus-icon-theme"; fi
 if [ -f /usr/share/sounds/freedesktop/stereo/bell.oga ]; then pass "sound: bell (pomodoro)"
@@ -111,8 +111,8 @@ if command -v Hyprland >/dev/null && [ -f "$HOME/.config/hypr/hyprland.lua" ]; t
 fi
 
 section "Personal files (not in this repo)"
-if [ -f "$HOME/Videos/black-hole.mp4" ]; then pass "wallpaper video  (~/Videos/black-hole.mp4)"
-else warn "wallpaper video  (~/Videos/black-hole.mp4)" "put a video there or change the mpvpaper line in hyprland.lua"; fi
+if compgen -G "$HOME/Pictures/wallpaper/animated.*" >/dev/null; then pass "animated wallpaper  (~/Pictures/wallpaper/animated.*)"
+else warn "animated wallpaper  (~/Pictures/wallpaper/animated.*)" "put an animated.gif / .webp / .mp4 there (hypr/bin/wallpaper falls back to wallpaper.*)"; fi
 
 # ======================================================================
 section "Accounts and secrets"
@@ -151,7 +151,7 @@ else
     pass "Proton Mail: Bridge credentials in keyring"
     if ! pgrep -f "protonmail/bridge|protonmail-bridge" >/dev/null; then
         fail "Proton Mail: Bridge is not running" "start it (protonmail-bridge --no-window) or log in to Hyprland again"
-    elif out=$(python3 -I "$bar/proton.py" mail 2>&1) && printf '%s' "$out" | jq -e '.mail >= 0' >/dev/null 2>&1; then
+    elif out=$(/usr/bin/python3 -I "$bar/proton.py" mail 2>&1) && printf '%s' "$out" | jq -e '.mail >= 0' >/dev/null 2>&1; then
         pass "Proton Mail: Bridge login works"
     else
         fail "Proton Mail: Bridge login failed" "check the Bridge username/password (scripts/setup-secrets.sh): $(printf '%s' "$out" | tail -1 | cut -c1-80)"
@@ -164,11 +164,27 @@ if [ -z "$(secret proton-bar calendar-ics-1)" ] && [ -z "$(secret proton-bar cal
 else
     n=0; for i in $(seq 1 9); do [ -n "$(secret proton-bar "calendar-ics-$i")" ] && n=$i || break; done
     pass "Proton Calendar: $n calendar link(s) in keyring"
-    if out=$(python3 -I "$bar/proton.py" calendar 2>&1) && printf '%s' "$out" | jq -e '.events >= 0' >/dev/null 2>&1; then
+    if out=$(/usr/bin/python3 -I "$bar/proton.py" calendar 2>&1) && printf '%s' "$out" | jq -e '.events >= 0' >/dev/null 2>&1; then
         pass "Proton Calendar: links load"
     else
         fail "Proton Calendar: couldn't load the calendars" "check the share links: $(printf '%s' "$out" | tail -1 | cut -c1-80)"
     fi
+fi
+
+# Outlook (work, on-prem Exchange via EWS)
+if [ ! -f "$bar/outlook.conf" ]; then
+    warn "Outlook: quickshell/bar/outlook.conf missing" "optional: copy outlook.conf.example and set EWS_URL"
+elif [ -z "$(secret-tool lookup service "$(sed -n 's/^KEYRING_SERVICE=//p' "$bar/outlook.conf" | tr -d "\"'" | grep . || echo outlook-ews)" 2>/dev/null)" ]; then
+    fail "Outlook: credentials not in keyring" "secret-tool store --label='Outlook EWS' service outlook-ews username 'DOMAIN\\user'"
+else
+    pass "Outlook: credentials in keyring"
+    for what in mail calendar; do
+        if out=$(/usr/bin/python3 -I "$bar/outlook.py" $what 2>&1) && ! printf '%s' "$out" | jq -e '.error' >/dev/null 2>&1; then
+            pass "Outlook: $what loads"
+        else
+            fail "Outlook: $what failed" "$(printf '%s' "$out" | tail -1 | cut -c1-100)"
+        fi
+    done
 fi
 
 # ======================================================================
