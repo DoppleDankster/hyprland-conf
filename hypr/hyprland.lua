@@ -7,20 +7,20 @@
 ---- MONITORS ----
 ------------------
 
--- Matched by description, so it keeps working if connectors get renamed (DP-2 → DP-3 etc).
--- At 1.5 scale a 3840px-wide panel is 2560 logical px wide, hence the second one at x=2560.
+-- Matched by description, so it keeps working if connectors get renamed (DP-4 → DP-5 etc).
+-- Two 1080p panels at scale 1: Lenovo on the left, Dell on the right (x=1920).
 hl.monitor({
-    output   = "desc:ASUSTek COMPUTER INC XG32UCWG T9LMQS075812",
-    mode     = "3840x2160@120",
+    output   = "desc:Lenovo Group Limited T24D-40 V30GHGZZ",
+    mode     = "1920x1080@60",
     position = "0x0",
-    scale    = 1.5,
+    scale    = 1,
 })
 
 hl.monitor({
-    output   = "desc:ASUSTek COMPUTER INC PG32UCDM S7LMQS052820",
-    mode     = "3840x2160@120",
-    position = "2560x0",
-    scale    = 1.5,
+    output   = "desc:Dell Inc. DELL P2317H 9KFDW7AG27GB",
+    mode     = "1920x1080@60",
+    position = "1920x0",
+    scale    = 1,
 })
 
 -- Fallback for anything else plugged in
