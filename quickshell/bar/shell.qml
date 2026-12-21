@@ -1,8 +1,8 @@
 //@ pragma IconTheme Papirus-Dark
 // Top bar — run with: quickshell -c bar
-// Left: time/date (click: compact/detailed, hover: month) + weather (hover: forecast) + Proton and Outlook mail/calendar + GitHub issues/PRs
+// Left: time/date (click: compact/detailed, hover: month) + weather (hover: forecast) + Proton and Outlook mail/calendar + GitHub issues/PRs + pomodoro
 // Centre: workspaces that have windows, shown as app icons (focused one underlined, click to switch)
-// Right: pomodoro + Spotify + volume + network + CPU/RAM/GPU/disk + apt updates + notifications
+// Right: Spotify + volume + network + CPU/RAM/GPU/disk + apt updates + notifications
 // Widgets are grouped in rounded "pills" (common/Pill.qml); popups use common/Card.qml. Colours, fonts and sizes: common/Theme.qml.
 // Hover the clock for this month's calendar, the weather for the forecast, Spotify for track details.
 
@@ -1202,14 +1202,6 @@ ShellRoot {
                         }
                     }
                 }
-            }
-
-            // Right: pomodoro, media, volume, network, system stats, updates, notifications
-            Row {
-                anchors.right: parent.right
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
 
                 // Pomodoro: tomato + time left. Left-click start/pause, right-click settings.
                 Pill {
@@ -1248,6 +1240,14 @@ ShellRoot {
                         }
                     }
                 }
+            }
+
+            // Right: media, volume, network, system stats, updates, notifications
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 10
 
                 // Media (Spotify): previous · title (greyed out when paused) · next
                 // Click the title to play/pause; hover the pill for track details.

@@ -49,13 +49,12 @@ Each Quickshell config has a `common` symlink to `quickshell/common`, which is h
 
 **Left:** date and time (click: short/long format, hover: month calendar), weather (hover: weekly forecast),
 Proton unread mail and this week's events (personal; hover: lists), Outlook unread mail and this week's remaining
-events (work; hover: lists, click: open Evolution), GitHub issues and PRs (hover: latest 5 of each, click to open).
+events (work; hover: lists, click: open Evolution), GitHub issues and PRs (hover: latest 5 of each, click to open), pomodoro (click to start or pause, right-click for settings).
 
 **Centre:** workspaces that have windows, shown as app icons.
 
 **Right:**
 
-- Pomodoro: click to start or pause, right-click for settings.
 - Spotify: title, visualizer and controls.
 - Bluetooth: click connects/disconnects the headset, right-click lists paired devices, middle-click powers the adapter.
 - Volume: click the icon to pick the output.
