@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Start the wallr daemon if needed and show the animated wallpaper.
+#
+#   wallpaper            apply the first "animated.*" in the wallpaper folder (falls back to "wallpaper.*")
+#
+# Folder: ~/Pictures/wallpaper (override with WALLPAPER_DIR). Drop in a new animated.gif / .webp / .mp4 and
+# run `wallpaper` again to switch, no restart needed.
+#
+# The monitors sit on the NVIDIA card: on the Intel iGPU wallr renders a black screen, so Vulkan is
+# restricted to NVIDIA's driver (when it is installed).
+set -u
+
+dir="${WALLPAPER_DIR:-$HOME/Pictures/wallpaper}"
+icd=/usr/share/vulkan/icd.d/nvidia_icd.json
+
+file=""
+for pattern in "animated.*" "wallpaper.*"; do
+    file=$(find "$dir" -maxdepth 1 -type f -name "$pattern" 2>/dev/null | sort | head -n1)
+    [ -n "$file" ] && break
+done
+[ -n "$file" ] || { echo "wallpaper: no animated.* (or wallpaper.*) in $dir" >&2; exit 1; }
+
+if ! pgrep -x wallr-daemon >/dev/null; then
+    [ -f "$icd" ] && export VK_DRIVER_FILES="$icd"
+    setsid wallr-daemon >/dev/null 2>&1 &
+fi
+
+# The daemon needs a moment to come up
+for _ in $(seq 1 15); do
+    wallr set --no-theme --mode fill "$file" >/dev/null 2>&1 && { echo "wallpaper: $file"; exit 0; }
+    sleep 1
+done
+echo "wallpaper: could not apply $file (is wallr-daemon running?)" >&2
+exit 1

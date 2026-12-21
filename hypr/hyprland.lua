@@ -172,6 +172,7 @@ local browser  = "brave"
 -------------------
 
 hl.on("hyprland.start", function()
+    hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")  -- secret-tool (bar credentials)
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
     hl.exec_cmd("quickshell -c bar -n")  -- top bar (~/.config/quickshell/bar)
     hl.exec_cmd("playerctld daemon")     -- media keys control the most recently active player
@@ -183,8 +184,9 @@ hl.on("hyprland.start", function()
     -- Clipboard history: store every text and image copy in cliphist
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
-    -- Animated wallpaper on all monitors
-    hl.exec_cmd("mpvpaper '*' " .. home .. "/Videos/black-hole.mp4 -o 'no-audio loop'")
+    -- Animated wallpaper on all monitors: wallr plays the first animated.* in ~/Pictures/wallpaper
+    -- (see hypr/bin/wallpaper; re-run it after swapping the file)
+    hl.exec_cmd(home .. "/.config/hypr/bin/wallpaper")
 end)
 
 
