@@ -38,6 +38,34 @@ hl.monitor({
 
 local home = os.getenv("HOME")
 
+-- Tools installed with mise (gh, jq, satty, …) are only on the PATH of an interactive shell, not of this session,
+-- so the bar's GitHub pill, the updates pill and the screenshot editor couldn't find them. Append mise's bin
+-- directories (appended: system binaries keep priority).
+local function mise_paths(current)
+    local ok, out = pcall(function()
+        local f = io.popen(home .. "/.local/bin/mise bin-paths 2>/dev/null")
+        if not f then return "" end
+        local text = f:read("*a") or ""
+        f:close()
+        return text
+    end)
+    local have = {}
+    for dir in current:gmatch("[^:]+") do have[dir] = true end
+    local dirs = {}
+    if ok then
+        for line in out:gmatch("[^\n]+") do
+            if not have[line] then dirs[#dirs + 1] = line; have[line] = true end  -- no duplicates across reloads
+        end
+    end
+    return table.concat(dirs, ":")
+end
+
+local current_path = os.getenv("PATH") or "/usr/local/bin:/usr/bin:/bin"
+local extra_path = mise_paths(current_path)
+if extra_path ~= "" then
+    hl.env("PATH", current_path .. ":" .. extra_path)
+end
+
 -- Wayland / toolkit hints
 hl.env("NIXOS_OZONE_WL", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
