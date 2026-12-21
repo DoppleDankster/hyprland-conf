@@ -444,9 +444,9 @@ ShellRoot {
         Quickshell.execDetached(["makoctl", "mode", "-t", "do-not-disturb"]);
     }
 
-    // ---- Arch updates (updates.sh, every 30 min): official repos + AUR ----
-    property var updates: ({ repo: [], aur: [] })
-    readonly property int updateCount: updates.repo.length + updates.aur.length
+    // ---- apt updates (updates.sh, every 30 min) ----
+    property var updates: ({ repo: [] })
+    readonly property int updateCount: updates.repo.length
 
     Process {
         id: updatesProc
@@ -464,11 +464,11 @@ ShellRoot {
         onTriggered: if (!updatesProc.running) updatesProc.running = true
     }
 
-    // Click the pill: run paru in a terminal; re-check once that terminal is closed
+    // Click the pill: run apt upgrade in a terminal; re-check once that terminal is closed
     Process {
         id: upgradeProc
         command: ["ghostty", "--title=System update", "-e", "bash", "-c",
-                  "paru; echo; read -n1 -s -p 'Done. Press any key to close.'"]
+                  "sudo apt update && sudo apt upgrade; echo; read -n1 -s -p 'Done. Press any key to close.'"]
         onExited: updatesProc.running = true
     }
 
@@ -1220,7 +1220,7 @@ ShellRoot {
                     }
                 }
 
-                // Arch updates: logo + number of pending updates (click to update with paru)
+                // apt updates: logo + number of pending updates (click to upgrade)
                 Pill {
                     id: updatesPill
                     anchors.verticalCenter: parent.verticalCenter
@@ -1231,7 +1231,7 @@ ShellRoot {
                         width: 16
                         height: 16
                         sourceSize: Qt.size(32, 32)
-                        source: Quickshell.iconPath("distributor-logo-archlinux")
+                        source: Quickshell.iconPath("distributor-logo-debian")
                         opacity: root.updateCount > 0 ? 1 : 0.5
                     }
 
