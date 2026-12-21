@@ -200,7 +200,7 @@ local appWorkspaces = {
     { name = "ws1-terminal", class = "^(com\\.mitchellh\\.ghostty)$",          workspace = "1" },
     { name = "ws2-browser",  class = "^(brave-browser)$",                      workspace = "2" },
     { name = "ws3-emacs",    class = "^([Ee]macs)$",                           workspace = "3" },
-    { name = "ws4-discord",  class = "^(discord|discord-canary)$",             workspace = "4" },
+    { name = "ws4-discord",  class = "^(discord|discord-canary|com\\.discordapp\\.Discord)$", workspace = "4" },
     { name = "ws5-spotify",  class = "^([Ss]potify)$",                         workspace = "5" },
     { name = "ws6-steam",    class = "^([Ss]team|steam_app_\\d+)$",             workspace = "6" }, -- client + games
     { name = "scratch-pass", class = "^([Pp]roton[ -]?[Pp]ass)$",              workspace = "special:scratchpad" },
