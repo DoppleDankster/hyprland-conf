@@ -1537,10 +1537,12 @@ ShellRoot {
                     }
                 }
 
-                // apt updates: logo + number of pending updates (click to upgrade)
+                // apt updates: logo + number of pending updates (click to upgrade).
+                // Hidden when there is nothing to update (kept while an upgrade runs).
                 Pill {
                     id: updatesPill
                     anchors.verticalCenter: parent.verticalCenter
+                    visible: root.updateCount > 0 || upgradeProc.running
                     spacing: 6
 
                     Image {
