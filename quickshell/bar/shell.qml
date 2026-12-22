@@ -1,8 +1,8 @@
 //@ pragma IconTheme Papirus-Dark
 // Top bar — run with: quickshell -c bar
-// Left: time/date (click: compact/detailed, hover: month) + weather (hover: forecast) + Proton and Outlook mail/calendar + GitHub issues/PRs + pomodoro
+// Left: time/date (click: compact/detailed, hover: month) + weather (hover: forecast) + Proton and Outlook mail/calendar
 // Centre: workspaces that have windows, shown as app icons (focused one underlined, click to switch)
-// Right: Spotify + volume + network + CPU/RAM/GPU/disk + apt updates + notifications
+// Right: Spotify + GitHub issues/PRs + pomodoro + Bluetooth + volume + network + system gauge (hover: CPU/RAM/GPU/disk) + apt updates + notifications
 // Widgets are grouped in rounded "pills" (common/Pill.qml); popups use common/Card.qml. Colours, fonts and sizes: common/Theme.qml.
 // Hover the clock for this month's calendar, the weather for the forecast, Spotify for track details.
 
@@ -693,7 +693,7 @@ ShellRoot {
                 }
             }
 
-            // Left: time/date (click to toggle compact/detailed) + weather + Proton + GitHub
+            // Left: time/date (click to toggle compact/detailed) + weather + Proton/Outlook mail and calendar
             Row {
                 anchors.left: parent.left
                 anchors.leftMargin: 8
@@ -1115,6 +1115,124 @@ ShellRoot {
                         }
                     }
                 }
+            }
+
+            // Right: media, GitHub, pomodoro, Bluetooth, volume, network, system gauge, updates, notifications
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 10
+
+                // Media (Spotify): previous · title (greyed out when paused) · next
+                // Click the title to play/pause; hover the pill for track details.
+                Pill {
+                    id: mediaPill
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.player !== null
+                    spacing: 10
+                    border.color: root.playing ? root.vizColor(0, 0.7) : Theme.border
+
+                    Image {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 16
+                        height: 16
+                        sourceSize: Qt.size(32, 32)
+                        source: Quickshell.iconPath("media-skip-backward")
+                        opacity: root.player?.canGoPrevious ? 1 : 0.3
+
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            enabled: root.player?.canGoPrevious ?? false
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.player.previous()
+                        }
+                    }
+
+                    // Title (grey while paused); click toggles play/pause
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitWidth: titleRow.implicitWidth
+                        implicitHeight: titleRow.implicitHeight
+
+                        // Visualizer bars behind the title, rising from the bottom of the pill.
+                        // Each bar is a slightly different hue, so together they form a drifting gradient.
+                        Row {
+                            id: vizRow
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.verticalCenter
+                            anchors.bottomMargin: -(Theme.pillHeight / 2 - 3) // bottom of the pill, inside the border
+                            height: Theme.pillHeight - 6
+                            spacing: 2
+                            opacity: root.vizBars.length > 0 ? 0.45 : 0
+                            Behavior on opacity { NumberAnimation { duration: 600 } }
+
+                            Repeater {
+                                model: 12
+
+                                Rectangle {
+                                    required property int index
+                                    readonly property real level: (root.vizBars[index] ?? 0) / 100
+                                    anchors.bottom: parent.bottom
+                                    width: (titleRow.width - 11 * 2) / 12
+                                    height: Math.max(2, level * vizRow.height)
+                                    radius: 1.5
+                                    color: root.vizColor(index * 0.025, 1)
+                                    Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
+                                }
+                            }
+                        }
+
+                        Row {
+                            id: titleRow
+                            spacing: 6
+
+                            // Fixed width of trackWidth characters; shorter titles are centred
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: titleMetrics.advanceWidth
+                                horizontalAlignment: Text.AlignHCenter
+                                text: root.track !== "" ? root.trackDisplay : "Spotify"
+                                color: root.player?.isPlaying ? Theme.text : Theme.textDim
+                                font.pixelSize: Theme.fontBar
+                                font.family: Theme.font
+
+                                TextMetrics {
+                                    id: titleMetrics
+                                    font.pixelSize: Theme.fontBar
+                                    font.family: Theme.font
+                                    text: "M".repeat(root.trackWidth)
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            enabled: root.player?.canTogglePlaying ?? false
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.player.togglePlaying()
+                        }
+                    }
+
+                    Image {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 16
+                        height: 16
+                        sourceSize: Qt.size(32, 32)
+                        source: Quickshell.iconPath("media-skip-forward")
+                        opacity: root.player?.canGoNext ? 1 : 0.3
+
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            enabled: root.player?.canGoNext ?? false
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.player.next()
+                        }
+                    }
+                }
 
                 // GitHub: icon + open issues / PRs involving me. Click a count to open the full list in Brave;
                 // hover for the 5 latest issues and PRs (click one to open it).
@@ -1240,124 +1358,6 @@ ShellRoot {
                         }
                     }
                 }
-            }
-
-            // Right: media, volume, network, system stats, updates, notifications
-            Row {
-                anchors.right: parent.right
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
-
-                // Media (Spotify): previous · title (greyed out when paused) · next
-                // Click the title to play/pause; hover the pill for track details.
-                Pill {
-                    id: mediaPill
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.player !== null
-                    spacing: 10
-                    border.color: root.playing ? root.vizColor(0, 0.7) : Theme.border
-
-                    Image {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 16
-                        height: 16
-                        sourceSize: Qt.size(32, 32)
-                        source: Quickshell.iconPath("media-skip-backward")
-                        opacity: root.player?.canGoPrevious ? 1 : 0.3
-
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            enabled: root.player?.canGoPrevious ?? false
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.player.previous()
-                        }
-                    }
-
-                    // Title (grey while paused); click toggles play/pause
-                    Item {
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: titleRow.implicitWidth
-                        implicitHeight: titleRow.implicitHeight
-
-                        // Visualizer bars behind the title, rising from the bottom of the pill.
-                        // Each bar is a slightly different hue, so together they form a drifting gradient.
-                        Row {
-                            id: vizRow
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.verticalCenter
-                            anchors.bottomMargin: -(Theme.pillHeight / 2 - 3) // bottom of the pill, inside the border
-                            height: Theme.pillHeight - 6
-                            spacing: 2
-                            opacity: root.vizBars.length > 0 ? 0.45 : 0
-                            Behavior on opacity { NumberAnimation { duration: 600 } }
-
-                            Repeater {
-                                model: 12
-
-                                Rectangle {
-                                    required property int index
-                                    readonly property real level: (root.vizBars[index] ?? 0) / 100
-                                    anchors.bottom: parent.bottom
-                                    width: (titleRow.width - 11 * 2) / 12
-                                    height: Math.max(2, level * vizRow.height)
-                                    radius: 1.5
-                                    color: root.vizColor(index * 0.025, 1)
-                                    Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                        }
-
-                        Row {
-                            id: titleRow
-                            spacing: 6
-
-                            // Fixed width of trackWidth characters; shorter titles are centred
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: titleMetrics.advanceWidth
-                                horizontalAlignment: Text.AlignHCenter
-                                text: root.track !== "" ? root.trackDisplay : "Spotify"
-                                color: root.player?.isPlaying ? Theme.text : Theme.textDim
-                                font.pixelSize: Theme.fontBar
-                                font.family: Theme.font
-
-                                TextMetrics {
-                                    id: titleMetrics
-                                    font.pixelSize: Theme.fontBar
-                                    font.family: Theme.font
-                                    text: "M".repeat(root.trackWidth)
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            enabled: root.player?.canTogglePlaying ?? false
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.player.togglePlaying()
-                        }
-                    }
-
-                    Image {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 16
-                        height: 16
-                        sourceSize: Qt.size(32, 32)
-                        source: Quickshell.iconPath("media-skip-forward")
-                        opacity: root.player?.canGoNext ? 1 : 0.3
-
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            enabled: root.player?.canGoNext ?? false
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.player.next()
-                        }
-                    }
-                }
 
                 // Bluetooth: icon (+ battery of the first connected device).
                 // Click: connect/disconnect the headset · right-click: pick a paired device · middle-click: power on/off.
@@ -1458,53 +1458,29 @@ ShellRoot {
                     }
                 }
 
-                // System: CPU / RAM / GPU / disk usage (hover for details and busiest processes)
+                // System: one gauge icon (hover for CPU / RAM / GPU / disk and the busiest processes).
+                // Turns orange / red when CPU, RAM or GPU load is high (disk fullness isn't load).
                 Pill {
                     id: statsPill
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.stats !== null
-                    spacing: 12
+                    padding: 10
 
-                    Repeater {
-                        model: [
-                            { icon: "cpu",            pct: root.stats?.cpu ?? 0 },
-                            { icon: "memory",         pct: root.stats?.ram?.pct ?? 0 },
-                            { icon: "video-display",  pct: root.stats?.gpu?.util ?? -1 },
-                            { icon: "drive-harddisk", pct: root.stats?.disks?.[0]?.pct ?? 0 },
-                        ]
+                    readonly property real peak: Math.max(root.stats?.cpu ?? 0,
+                                                          root.stats?.ram?.pct ?? 0,
+                                                          root.stats?.gpu?.util ?? 0)
 
-                        Row {
-                            required property var modelData
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: modelData.pct >= 0
-                            spacing: 5
-
-                            Image {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 16
-                                height: 16
-                                sourceSize: Qt.size(32, 32)
-                                source: Quickshell.iconPath(modelData.icon)
-                            }
-
-                            // Fixed width so the pill doesn't jiggle as numbers change
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: statsMetrics.advanceWidth
-                                horizontalAlignment: Text.AlignRight
-                                text: Math.round(modelData.pct) + "%"
-                                color: root.loadColor(modelData.pct)
-                                font.pixelSize: Theme.fontBar
-                                font.family: Theme.font
-                            }
+                    Image {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18
+                        height: 18
+                        sourceSize: Qt.size(36, 36)
+                        source: Quickshell.iconPath("speedometer", "utilities-system-monitor")
+                        layer.enabled: statsPill.peak >= 60
+                        layer.effect: MultiEffect {
+                            colorization: 1.0
+                            colorizationColor: root.loadColor(statsPill.peak)
                         }
-                    }
-
-                    TextMetrics {
-                        id: statsMetrics
-                        font.pixelSize: Theme.fontBar
-                        font.family: Theme.font
-                        text: "100%"
                     }
                 }
 
