@@ -10,6 +10,9 @@
 # restricted to NVIDIA's driver (when it is installed).
 set -u
 
+# Hyprland's startup environment has no ~/.local/bin, where wallr is installed
+export PATH="$HOME/.local/bin:$PATH"
+
 dir="${WALLPAPER_DIR:-$HOME/Pictures/wallpaper}"
 icd=/usr/share/vulkan/icd.d/nvidia_icd.json
 
