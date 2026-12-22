@@ -116,8 +116,19 @@ ShellRoot {
 
     // Click the date to switch between compact and detailed (shared by all monitors)
     property bool compactDate: false
-    readonly property string dateText: Qt.formatDateTime(clock.date,
-        compactDate ? "HH:mm:ss dd/MM/yy" : "HH:mm:ss ddd d MMM yyyy")
+
+    // Previews for the animated clock and weather backgrounds, e.g.
+    //   quickshell ipc -c bar call preview weather 13d   (snow; 01d sun, 01n stars, 02d, 04d, 10d, 11d, 50d…)
+    //   quickshell ipc -c bar call preview hour 18.5     (sky at 18:30)
+    //   quickshell ipc -c bar call preview clear
+    property string previewWeather: ""
+    property real previewHour: -1
+    IpcHandler {
+        target: "preview"
+        function weather(code: string): void { root.previewWeather = code; }
+        function hour(h: real): void { root.previewHour = h; }
+        function clear(): void { root.previewWeather = ""; root.previewHour = -1; }
+    }
 
     // Month calendar (hover the clock): 6 weeks x 7 days starting on Monday.
     // Each cell: {day, inMonth, today, weekend}; plus the ISO week number of each row.
@@ -700,23 +711,56 @@ ShellRoot {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
 
-                // Clock: click to toggle compact/detailed; hover for this month's calendar
+                // Clock: time-of-day sky behind it (ClockSky.qml), bold time, seconds in the sky's colour.
+                // Click to toggle compact/detailed; hover for this month's calendar.
                 Pill {
                     id: clockPill
                     anchors.verticalCenter: parent.verticalCenter
+                    border.color: clockSky.edge
+                    backdrop: [
+                        ClockSky {
+                            id: clockSky
+                            anchors.fill: parent
+                            date: clock.date
+                            previewHour: root.previewHour
+                        }
+                    ]
+
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Qt.formatDateTime(clock.date, "HH:mm")
+                            color: Theme.textStrong
+                            font.pixelSize: Theme.fontBar
+                            font.bold: true
+                            font.family: Theme.font
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Qt.formatDateTime(clock.date, ":ss")
+                            color: clockSky.accent
+                            font.pixelSize: Theme.fontBar
+                            font.family: Theme.font
+                        }
+                    }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.dateText
-                        color: Theme.text
+                        text: Qt.formatDateTime(clock.date, root.compactDate ? "dd/MM/yy" : "ddd d MMM yyyy")
+                        color: Theme.textMuted
                         font.pixelSize: Theme.fontBar
                         font.family: Theme.font
+                    }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.compactDate = !root.compactDate
-                        }
+                    // Covers the whole pill (it sits on top of the row's children)
+                    MouseArea {
+                        parent: clockPill
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.compactDate = !root.compactDate
                     }
                 }
 
@@ -727,13 +771,22 @@ ShellRoot {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.weather !== null
                     spacing: 6
+                    border.color: weatherScene.kind !== "" ? weatherScene.withAlpha(weatherScene.tint, 0.75) : Theme.border
+                    // Animated sky for the current conditions (WeatherScene.qml)
+                    backdrop: [
+                        WeatherScene {
+                            id: weatherScene
+                            anchors.fill: parent
+                            code: root.previewWeather || (root.weather?.icon ?? "")
+                        }
+                    ]
 
                     Image {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 18
                         height: 18
                         sourceSize: Qt.size(36, 36)
-                        source: Quickshell.iconPath(root.weatherIcon(root.weather?.icon))
+                        source: Quickshell.iconPath(root.weatherIcon(root.previewWeather || root.weather?.icon))
                     }
 
                     // Thermometer, tinted with the temperature colour
