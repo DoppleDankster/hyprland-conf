@@ -164,6 +164,8 @@ hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 5, bezier =
 ---------------------
 
 local terminal = "ghostty"
+-- GTK's built-in compose so dead keys (^ ` ¨) work in Ghostty without an IME
+local terminal_cmd = "env GTK_IM_MODULE=simple " .. terminal
 local browser  = "brave"
 
 
@@ -300,7 +302,7 @@ local function bind(keys, action, description, opts)
 end
 
 -- Apps
-bind(mainMod .. " + Return",         hl.dsp.exec_cmd(terminal), "Apps: Terminal (" .. terminal .. ")")
+bind(mainMod .. " + Return",         hl.dsp.exec_cmd(terminal_cmd), "Apps: Terminal (" .. terminal .. ")")
 bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd(browser),  "Apps: Browser (" .. browser .. ")")
 bind(mainMod .. " + E",              hl.dsp.exec_cmd("nautilus --new-window"), "Apps: File manager")
 -- Launcher / clipboard pickers (~/.config/quickshell/…); the same key closes them again
