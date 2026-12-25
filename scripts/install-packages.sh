@@ -29,10 +29,10 @@ repo_pkgs=(
 
 # ---- AUR ----
 aur_pkgs=(
-    brave-bin          # MOD+Shift+Enter
-    mpvpaper           # video wallpaper
-    proton-mail-bin    # opened from the mail pill
-    proton-pass-bin    # lives on the scratchpad
+    brave-bin       # MOD+Shift+Enter
+    mpvpaper        # video wallpaper
+    proton-mail-bin # opened from the mail pill
+    proton-pass-bin # lives on the scratchpad
 )
 
 # ---- Optional apps (--apps): the ones the workspace rules place on WS 3-6 ----
